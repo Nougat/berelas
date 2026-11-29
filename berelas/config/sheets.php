@@ -83,5 +83,46 @@ return [
                 'skip_rows' => 1
             ]
         ]
-    ]
+    ],
+    'store' => [
+        'type' => 'google_sheets',
+        'sheet_id' => '14JCoOygVcXkO6uK0Qkha9GC_xbAyK24U2a9x-D8otdQ',
+        'tabs' => [
+            'shop' => [
+                'gid' => '0',
+                'headers' => [
+                    'location',
+                    'brand',
+                    'model',
+                    'cpu',
+                    'ram',
+                    'storage',
+                    'gpu',
+                    'quantity',
+                    'condition',
+                    'specials',
+                    'keyboardLayout',
+                    'retailPrice',
+                    'comment',
+                    'kleinanzeigenId',
+                ],
+                'skip_rows' => 1
+            ],
+            'discounted' => [
+                'gid' => '1415985227',
+                'headers' => [
+                    'brand',
+                    'model',
+                    'cpu',
+                    'ram',
+                    'storage',
+                    'specials',
+                    'retailPrice',
+                    'condition',
+                    'comment',
+                ]
+            ]
+        ]
+
+    ],
 ];

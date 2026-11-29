@@ -11,5 +11,6 @@ Route::livewire('/großhandel', 'pages::großhandel');
 Route::livewire('/aufgaben', 'pages::tasks');
 Route::livewire('/apple', 'pages::apple');
 Route::livewire('/inventory', 'pages::inventory');
+Route::livewire('/discount', 'pages::discount');
 
 Route::livewire('/service', 'pages::service-orders');

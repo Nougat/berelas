@@ -1,7 +1,5 @@
 <?php
 
-
-
 use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Computed;
@@ -30,7 +28,6 @@ use App\InventoryItemFilter\SpecialsFilter;
 use App\InventoryItemFilter\StorageFilter;
 
 new class extends Component {
-
     public string $errorMessage = '';
     public bool $isLoading = false;
 
@@ -45,14 +42,14 @@ new class extends Component {
 
     public function mount(GoogleSheetsInventoryItemService $inventoryService): void
     {
-        $tabs = $inventoryService->getItems('wholesale');
-        $this->sourcedInventoryItems = collect($tabs)
-            ->flatMap(fn (Collection $items, string $source) =>
-                $items->map(fn (InventoryItem $item) =>
-                    SourcedInventoryItem::from($item, $source)
-                )
-            )
-            ->values();
+        try {
+            $tabs = $inventoryService->getItems('wholesale');
+            $this->sourcedInventoryItems = collect($tabs)->flatMap(fn(Collection $items, string $source) => $items->map(fn(InventoryItem $item) => SourcedInventoryItem::from($item, $source)))->values();
+        } catch (\Throwable $e) {
+            $this->errorMessage = $e->getMessage();
+        } finally {
+            $this->sourcedInventoryItems ??= collect();
+        }
     }
 
     /*
@@ -134,11 +131,11 @@ new class extends Component {
 
         // Ursprüngliche Position jedes Artikels festhalten.
         // Dadurch erkennen wir auch dann Lücken, wenn Einträge herausgefiltert wurden.
-        $originalPositions = $this->sourcedInventoryItems
-            ->values()
-            ->mapWithKeys(fn($item, $position) => [
+        $originalPositions = $this->sourcedInventoryItems->values()->mapWithKeys(
+            fn($item, $position) => [
                 spl_object_id($item) => $position,
-            ]);
+            ],
+        );
 
         $groups = [];
         $currentGroup = null;
@@ -149,16 +146,7 @@ new class extends Component {
         foreach ($items as $key => $item) {
             $position = $originalPositions[spl_object_id($item)] ?? null;
 
-            $canJoin = $currentGroup !== null
-                && $previousItem !== null
-                && $position !== null
-                && $previousPosition !== null
-                && $position === $previousPosition + 1
-                && $currentGroup->first()->matchesProduct($item)
-                && $this->areAdjacentShelves(
-                    $previousItem->location,
-                    $item->location
-                );
+            $canJoin = $currentGroup !== null && $previousItem !== null && $position !== null && $previousPosition !== null && $position === $previousPosition + 1 && $currentGroup->first()->matchesProduct($item) && $this->areAdjacentShelves($previousItem->location, $item->location);
 
             if ($canJoin) {
                 // Artikel zur bestehenden Gruppe hinzufügen.
@@ -190,10 +178,7 @@ new class extends Component {
                 return [
                     'items' => $groupItems,
                     'item' => $firstItem,
-                    'shelves' => $groupItems
-                        ->pluck('location')
-                        ->filter(fn($location) => $location !== null && $location !== '')
-                        ->values(),
+                    'shelves' => $groupItems->pluck('location')->filter(fn($location) => $location !== null && $location !== '')->values(),
 
                     // Nur der erste Eintrag enthält eine gültige Menge.
                     'quantity' => $firstItem->quantity,
@@ -260,15 +245,11 @@ new class extends Component {
         }
     }
 
-    #[Computed]
-    public function itemCount(): int
-    {
-        return $this->filteredItems()->count();
-    }
-
     /*
-     * SignGallery
-     */
+    |------------------------------------------------------------------------
+    | Item Grouping
+    |------------------------------------------------------------------------
+    */
 
     public bool $showSignGallery = false;
 
@@ -305,6 +286,18 @@ new class extends Component {
     {
         $this->showSignGallery = false;
     }
+
+    /*
+    |------------------------------------------------------------------------
+    | Helper Methods
+    |------------------------------------------------------------------------
+    */
+
+    #[Computed]
+    public function itemCount(): int
+    {
+        return $this->filteredItems()->count();
+    }
 };
 ?>
 
@@ -313,16 +306,10 @@ new class extends Component {
     {{-- Container --}}
     <div class="max-w-5xl w-full bg-white shadow-lg rounded-xl p-6">
 
-        <!-- Error -->
+        {{-- Error --}}
         @if ($errorMessage)
-        <div class="text-2xl text-red-500">{{ $errorMessage }}</div>
+            <div class="text-2xl text-red-500">{{ $errorMessage }}</div>
         @endif
-
-        {{--
-        <pre>
-            {{ var_dump($this->filterValues) }}
-        </pre>
-        --}}
 
         {{-- Header --}}
         <div>
@@ -333,7 +320,7 @@ new class extends Component {
             </p>
         </div>
 
-        {{-- Search input and some simple filters --}}
+        {{-- Search input and some simple checkbox filters --}}
         <div class="mb-6">
 
             <input type="text" placeholder="Search..." wire:model.live.debounce.300ms="searchInput"
@@ -367,236 +354,238 @@ new class extends Component {
         {{-- Items --}}
         <div class="divide-y-2 divide-gray-300">
             @foreach ($this->groupedItems as $group)
-            @php
-            $item = $group['item'];
-            $groupKeys = $group['items']->keys()->all();
+                @php
+                    $item = $group['item'];
+                    $groupKeys = $group['items']->keys()->all();
 
-            $isSelected = collect($groupKeys)->every(fn($key) => isset($selectedItemsKeys[$key]));
-            @endphp
+                    $isSelected = collect($groupKeys)->every(fn($key) => isset($selectedItemsKeys[$key]));
+                @endphp
 
-            <div wire:key="item-group-{{ implode('-', $groupKeys) }}"
-                wire:click="toggleSelectGroup(@js($groupKeys))" @class([ 'group px-4 py-3 transition-colors duration-200' , 'bg-amber-200 hover:bg-amber-300'=> $isSelected,
-                'odd:bg-gray-100 even:bg-gray-200 hover:bg-amber-100' => !$isSelected,
-                ])>
+                <div wire:key="item-group-{{ implode('-', $groupKeys) }}"
+                    wire:click="toggleSelectGroup(@js($groupKeys))" @class([
+                        'group px-4 py-3 transition-colors duration-200',
+                        'bg-amber-200 hover:bg-amber-300' => $isSelected,
+                        'odd:bg-gray-100 even:bg-gray-200 hover:bg-amber-100' => !$isSelected,
+                    ])>
 
-                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-4">
 
-                    {{-- Shelves --}}
-                    @if ($group['shelves']->isNotEmpty())
-                    <div class="shrink-0 flex flex-col items-start gap-1">
-                        @foreach ($group['shelves'] as $shelf)
-                        <span
-                            class="min-w-16 rounded-md bg-indigo-600 px-2 py-1
+                        {{-- Shelves --}}
+                        @if ($group['shelves']->isNotEmpty())
+                            <div class="shrink-0 flex flex-col items-start gap-1">
+                                @foreach ($group['shelves'] as $shelf)
+                                    <span
+                                        class="min-w-16 rounded-md bg-indigo-600 px-2 py-1
                          text-center text-xs font-bold text-white shadow-sm">
-                            {{ $shelf }}
-                        </span>
-                        @endforeach
-                    </div>
-                    @endif
+                                        {{ $shelf }}
+                                    </span>
+                                @endforeach
+                            </div>
+                        @endif
 
-                    {{-- Item --}}
-                    <div class="min-w-0 flex-1">
+                        {{-- Item --}}
+                        <div class="min-w-0 flex-1">
 
-                        <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2">
 
-                            {{-- Display Name --}}
-                            <span class="truncate font-bold text-gray-900">
-                                {{ $item->displayName() }}
-                            </span>
+                                {{-- Display Name --}}
+                                <span class="truncate font-bold text-gray-900">
+                                    {{ $item->displayName() }}
+                                </span>
 
-                            {{-- Quantity --}}
-                            @if ($group['quantity'] !== null)
-                            <span
-                                class="shrink-0 rounded-md bg-gray-600 px-2 py-1
+                                {{-- Quantity --}}
+                                @if ($group['quantity'] !== null)
+                                    <span
+                                        class="shrink-0 rounded-md bg-gray-600 px-2 py-1
                  text-xs font-bold text-white shadow-sm">
-                                x{{ $group['quantity'] }}
-                            </span>
-                            @endif
+                                        x{{ $group['quantity'] }}
+                                    </span>
+                                @endif
 
-                            @if ($group['grouped'])
-                            <span
-                                class="shrink-0 rounded-md bg-indigo-100 px-2 py-1
+                                @if ($group['grouped'])
+                                    <span
+                                        class="shrink-0 rounded-md bg-indigo-100 px-2 py-1
                  text-xs font-bold text-indigo-800">
-                                {{ $group['items']->count() }} Fächer
-                            </span>
-                            @endif
+                                        {{ $group['items']->count() }} Fächer
+                                    </span>
+                                @endif
 
-                            {{-- Comment --}}
-                            @if ($item->comment)
-                            @foreach (explode(',', $item->comment) as $comment)
-                            <span
-                                class="rounded-md border-l-4 border-amber-500 bg-white px-3 py-1 text-xs font-bold text-gray-800 shadow-sm ">
-                                {{ $comment }}
-                            </span>
-                            @endforeach
-                            @endif
+                                {{-- Comment --}}
+                                @if ($item->comment)
+                                    @foreach (explode(',', $item->comment) as $comment)
+                                        <span
+                                            class="rounded-md border-l-4 border-amber-500 bg-white px-3 py-1 text-xs font-bold text-gray-800 shadow-sm ">
+                                            {{ $comment }}
+                                        </span>
+                                    @endforeach
+                                @endif
 
-                        </div>
+                            </div>
 
-                        {{-- Specs --}}
-                        <div class="mt-1 flex flex-wrap gap-1.5 text-xs">
+                            {{-- Specs --}}
+                            <div class="mt-1 flex flex-wrap gap-1.5 text-xs">
 
-                            @if ($item->cpu)
-                            <span class="rounded bg-blue-600 px-2 py-1 font-medium text-white">
-                                {{ $item->cpu }}
-                            </span>
-                            @endif
+                                @if ($item->cpu)
+                                    <span class="rounded bg-blue-600 px-2 py-1 font-medium text-white">
+                                        {{ $item->cpu }}
+                                    </span>
+                                @endif
 
-                            @if ($item->ram)
-                            <span class="rounded bg-emerald-600 px-2 py-1 font-medium text-white">
-                                {{ $item->ram }} GB RAM
-                            </span>
-                            @endif
+                                @if ($item->ram)
+                                    <span class="rounded bg-emerald-600 px-2 py-1 font-medium text-white">
+                                        {{ $item->ram }} GB RAM
+                                    </span>
+                                @endif
 
-                            @if ($item->storage)
-                            <span class="rounded bg-violet-600 px-2 py-1 font-medium text-white">
-                                {{ $item->storage }} GB SSD
-                            </span>
-                            @endif
+                                @if ($item->storage)
+                                    <span class="rounded bg-violet-600 px-2 py-1 font-medium text-white">
+                                        {{ $item->storage }} GB SSD
+                                    </span>
+                                @endif
 
-                            @if ($item->gpu)
-                            <span class="rounded bg-red-600 px-2 py-1 font-medium text-white">
-                                {{ $item->gpu }}
-                            </span>
-                            @endif
+                                @if ($item->gpu)
+                                    <span class="rounded bg-red-600 px-2 py-1 font-medium text-white">
+                                        {{ $item->gpu }}
+                                    </span>
+                                @endif
 
-                            @if ($item->specials)
-                            @foreach (explode(',', $item->specials) as $special)
-                            <span class="rounded bg-pink-600 px-2 py-1 font-medium text-white">
-                                {{ $special }}
-                            </span>
-                            @endforeach
-                            @endif
+                                @if ($item->specials)
+                                    @foreach (explode(',', $item->specials) as $special)
+                                        <span class="rounded bg-pink-600 px-2 py-1 font-medium text-white">
+                                            {{ $special }}
+                                        </span>
+                                    @endforeach
+                                @endif
 
-                            @if ($item->keyboardLayout)
-                            <span class="rounded bg-cyan-600 px-2 py-1 font-medium text-white">
-                                {{ $item->keyboardLayout }}
-                            </span>
-                            @endif
+                                @if ($item->keyboardLayout)
+                                    <span class="rounded bg-cyan-600 px-2 py-1 font-medium text-white">
+                                        {{ $item->keyboardLayout }}
+                                    </span>
+                                @endif
 
-                            @if ($item->condition)
-                            @foreach (explode(',', $item->condition) as $condition)
-                            <span class="rounded bg-gray-600 px-2 py-1 font-medium text-white">
-                                {{ $condition }}
-                            </span>
-                            @endforeach
-                            @endif
+                                @if ($item->condition)
+                                    @foreach (explode(',', $item->condition) as $condition)
+                                        <span class="rounded bg-gray-600 px-2 py-1 font-medium text-white">
+                                            {{ $condition }}
+                                        </span>
+                                    @endforeach
+                                @endif
 
-                            @if ($item->kleinanzeigenId)
-                            {{-- Kleinanzeigen ID --}}
-                            <a href="https://www.kleinanzeigen.de/s-anzeige/{{ $item->kleinanzeigenId }}"
-                                wire:click.stop target="_blank" rel="noopener noreferrer"
-                                class="shrink-0 rounded-md bg-yellow-600 px-2 py-1
+                                @if ($item->kleinanzeigenId)
+                                    {{-- Kleinanzeigen ID --}}
+                                    <a href="https://www.kleinanzeigen.de/s-anzeige/{{ $item->kleinanzeigenId }}"
+                                        wire:click.stop target="_blank" rel="noopener noreferrer"
+                                        class="shrink-0 rounded-md bg-yellow-600 px-2 py-1
                                         text-xs font-bold text-white shadow-sm
                                         transition hover:bg-yellow-700"
-                                title="Kleinanzeigen-Anzeige öffnen">
-                                {{ $item->kleinanzeigenId }}
-                                @if ($item->retailPrice)
-                                | {{ $item->retailPrice }}€
+                                        title="Kleinanzeigen-Anzeige öffnen">
+                                        {{ $item->kleinanzeigenId }}
+                                        @if ($item->retailPrice)
+                                            | {{ $item->retailPrice }}€
+                                        @endif
+                                    </a>
                                 @endif
-                            </a>
-                            @endif
 
-                            @if ($item->retailPrice && !$item->kleinanzeigenId)
-                            <span
-                                class="shrink-0 rounded-md bg-yellow-600 px-2 py-1
+                                @if ($item->retailPrice && !$item->kleinanzeigenId)
+                                    <span
+                                        class="shrink-0 rounded-md bg-yellow-600 px-2 py-1
                                        text-xs font-bold text-white shadow-sm
                                        transition hover:bg-yellow-700">
-                                {{ $item->retailPrice }}€
-                            </span>
-                            @endif
+                                        {{ $item->retailPrice }}€
+                                    </span>
+                                @endif
 
+                            </div>
                         </div>
+
+
                     </div>
-
-
                 </div>
-            </div>
             @endforeach
         </div>
 
         {{-- Floating action menu --}}
         @if ($this->selectedItems->isNotEmpty())
-        <div x-data="{ open: false }" x-on:keydown.escape.window="open = false"
-            class="fixed bottom-6 right-6 z-50 w-72">
-            {{-- Expandable actions --}}
-            <div x-cloak x-show="open" x-transition:enter="transition ease-out duration-250"
-                x-transition:enter-start="opacity-0 translate-y-4 scale-95"
-                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-                x-transition:leave="transition ease-in duration-200"
-                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-                x-transition:leave-end="opacity-0 translate-y-4 scale-95"
-                class="mb-3 overflow-hidden rounded-xl border
+            <div x-data="{ open: false }" x-on:keydown.escape.window="open = false"
+                class="fixed bottom-6 right-6 z-50 w-72">
+                {{-- Expandable actions --}}
+                <div x-cloak x-show="open" x-transition:enter="transition ease-out duration-250"
+                    x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+                    x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                    x-transition:leave="transition ease-in duration-200"
+                    x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                    x-transition:leave-end="opacity-0 translate-y-4 scale-95"
+                    class="mb-3 overflow-hidden rounded-xl border
                    border-gray-700 bg-gray-900 p-2
                    text-white shadow-2xl">
-                @php
-                $actions = [
-                ['icon' => '🏷️', 'label' => 'Label erstellen'],
-                ['icon' => '🖨️', 'label' => 'A6-Schilder erstellen', 'action' => 'openSignGallery'],
-                ['icon' => '📋', 'label' => 'Kleinanzeigen-Liste'],
-                ['icon' => '📊', 'label' => 'Excel-Export'],
-                ];
-                @endphp
+                    @php
+                        $actions = [
+                            ['icon' => '🏷️', 'label' => 'Label erstellen'],
+                            ['icon' => '🖨️', 'label' => 'A6-Schilder erstellen', 'action' => 'openSignGallery'],
+                            ['icon' => '📋', 'label' => 'Kleinanzeigen-Liste'],
+                            ['icon' => '📊', 'label' => 'Excel-Export'],
+                        ];
+                    @endphp
 
-                @foreach ($actions as $action)
-                <button type="button" wire:key="selection-action-{{ $loop->index }}"
-                    @isset($action['action']) wire:click="{{ $action['action'] }}" @endisset
-                    x-on:click="open = false"
-                    class="flex w-full items-center gap-3
+                    @foreach ($actions as $action)
+                        <button type="button" wire:key="selection-action-{{ $loop->index }}"
+                            @isset($action['action']) wire:click="{{ $action['action'] }}" @endisset
+                            x-on:click="open = false"
+                            class="flex w-full items-center gap-3
                            rounded-lg px-3 py-3 text-left
                            transition hover:bg-gray-700
                            focus:outline-none focus:ring-2
                            focus:ring-blue-500">
-                    <span class="text-xl">{{ $action['icon'] }}</span>
-                    <span class="font-medium">{{ $action['label'] }}</span>
-                    <span class="ml-auto text-gray-500">›</span>
-                </button>
-                @endforeach
-            </div>
+                            <span class="text-xl">{{ $action['icon'] }}</span>
+                            <span class="font-medium">{{ $action['label'] }}</span>
+                            <span class="ml-auto text-gray-500">›</span>
+                        </button>
+                    @endforeach
+                </div>
 
-            {{-- Main toggle button --}}
-            <button type="button" x-on:click="open = !open"
-                class="flex w-full items-center gap-3
+                {{-- Main toggle button --}}
+                <button type="button" x-on:click="open = !open"
+                    class="flex w-full items-center gap-3
                    rounded-xl bg-blue-600 px-4 py-3
                    text-left text-white shadow-xl
                    transition hover:bg-blue-700
                    focus:outline-none focus:ring-2
                    focus:ring-blue-400 focus:ring-offset-2"
-                :aria-expanded="open">
-                <span
-                    class="flex h-10 w-10 items-center
+                    :aria-expanded="open">
+                    <span
+                        class="flex h-10 w-10 items-center
                          justify-center rounded-lg bg-blue-500">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 transition-transform duration-200"
-                        :class="{ 'rotate-180': open }" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                        stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
-                </span>
-
-                <span class="flex-1">
-                    <span class="block font-semibold">
-                        {{ $this->selectedItems->count() }}
-                        Artikel ausgewählt
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 transition-transform duration-200"
+                            :class="{ 'rotate-180': open }" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                            stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
                     </span>
-                    <span class="block text-xs text-blue-100">
-                        Aktionen {{ 'anzeigen' }}
-                    </span>
-                </span>
-            </button>
 
-            {{-- Deselect all --}}
-            <button type="button" wire:click="deselectAll" x-on:click="open = false"
-                class="mt-2 w-full rounded-lg border
+                    <span class="flex-1">
+                        <span class="block font-semibold">
+                            {{ $this->selectedItems->count() }}
+                            Artikel ausgewählt
+                        </span>
+                        <span class="block text-xs text-blue-100">
+                            Aktionen {{ 'anzeigen' }}
+                        </span>
+                    </span>
+                </button>
+
+                {{-- Deselect all --}}
+                <button type="button" wire:click="deselectAll" x-on:click="open = false"
+                    class="mt-2 w-full rounded-lg border
                    border-gray-300 bg-white px-3 py-2
                    text-sm text-gray-600 shadow-sm
                    transition hover:bg-gray-100">
-                Auswahl aufheben
-            </button>
-        </div>
+                    Auswahl aufheben
+                </button>
+            </div>
         @endif
 
         @if ($showSignGallery)
-        <livewire:sign-gallery :signs="$this->signData" />
+            <livewire:sign-gallery :signs="$this->signData" />
         @endif
 
         {{--

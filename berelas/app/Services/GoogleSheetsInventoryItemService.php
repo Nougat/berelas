@@ -18,15 +18,13 @@ class GoogleSheetsInventoryItemService
     public function getItems(string $source): array
     {
         // load config 
-        $config = config("sheets.{$source}");
-        if (!$config) throw new \InvalidArgumentException("No configuration found for source: {$source}");
-
-        // Determine the tab name if specified in the source (e.g., "wholesale.main")
+        $sheetName = null;
         $tabName = null;
-        if (str_contains($source, '.')) {
-            [, $tabName] = explode('.', $source, 2);
-            if (!isset($config['tabs'][$tabName])) throw new \InvalidArgumentException("No configuration found for tab: {$tabName} in source: {$source}");
-        }
+        [$sheetName, $tabName] = explode('.', $source, 2);
+
+        $config = config("sheets.{$sheetName}");
+        if (!$config) throw new \InvalidArgumentException("No sheet found: {$sheetName}");
+        if ($tabName && !isset($config['tabs'][$tabName])) throw new \InvalidArgumentException("No configuration found for tab: {$tabName} in source: {$sheetName}"); 
 
         // Get the relevant tabs based on the source and tab name
         $tabs = $tabName ? [$tabName => $config['tabs'][$tabName]] : $config['tabs'];

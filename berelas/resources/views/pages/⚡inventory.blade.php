@@ -42,10 +42,12 @@ new class extends Component {
 
     public function mount(GoogleSheetsInventoryItemService $inventoryService): void
     {
+        $tabs = null;
         try {
             $tabs = $inventoryService->getItems('wholesale');
             $this->sourcedInventoryItems = collect($tabs)->flatMap(fn(Collection $items, string $source) => $items->map(fn(InventoryItem $item) => SourcedInventoryItem::from($item, $source)))->values();
         } catch (\Throwable $e) {
+            var_dump($inventoryService->getItems('wholesale'));
             $this->errorMessage = $e->getMessage();
         } finally {
             $this->sourcedInventoryItems ??= collect();

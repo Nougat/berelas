@@ -66,17 +66,18 @@ new class extends Component
                         @endif
 
                         @foreach ($group as $item)
-                            <tr wire:key="item-{{ $loop->index }}" class="border-b border-gray-200 odd:bg-white even:bg-gray-50 hover:bg-slate-100">
-                                <td class="w-20 px-5 py-4.5 font-bold text-[#888]">
-                                    {{ $loop->index }}
-                                </td>
+                            <tr wire:key="item-{{ $loop->index }}" class="w-full border-b border-gray-200 odd:bg-white even:bg-gray-50 hover:bg-slate-100">
                                 <td class="px-5 py-4.5 text-[1.05rem]">
                                     {{ $item->displayName() }}
-                                    @if (filled($item->model))
-                                        <span class="ml-2.5 inline-block rounded border border-[#e74c3c] bg-[#e74c3c]/5 px-1.5 py-0.5 align-middle text-xs font-bold uppercase text-[#e74c3c]">
-                                            {{ $item }}
-                                        </span>
-                                    @endif
+                                    <div class="mt-1 flex flex-wrap gap-1.5 text-xs">
+                                    @foreach (['cpu' => 'bg-green-400', 'ram' => 'bg-cyan-400', 'storage' => 'bg-amber-400'] as $spec => $color)
+                                        @if ($item->$spec)
+                                            <span class="rounded {{ $color }} px-2 py-1 font-medium text-white">
+                                                {{ $item->$spec }}
+                                            </span>
+                                        @endif
+                                    @endforeach
+                                    </div>
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4.5 text-right text-lg font-bold text-[#27ae60]">
                                     {{ $item->retailPrice }},- €

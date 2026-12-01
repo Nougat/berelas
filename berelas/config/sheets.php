@@ -116,6 +116,7 @@ return [
                     'cpu',
                     'ram',
                     'storage',
+                    'gpu',
                     'specials',
                     'retailPrice',
                     'condition',
@@ -123,6 +124,5 @@ return [
                 ]
             ]
         ]
-
     ],
 ];

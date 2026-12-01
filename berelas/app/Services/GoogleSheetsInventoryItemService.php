@@ -20,7 +20,11 @@ class GoogleSheetsInventoryItemService
         // load config 
         $sheetName = null;
         $tabName = null;
-        [$sheetName, $tabName] = explode('.', $source, 2);
+        if (str_contains($source, '.')) {
+            [$sheetName, $tabName] = explode('.', $source, 2);
+        } else {
+            $sheetName = $source;
+        }
 
         $config = config("sheets.{$sheetName}");
         if (!$config) throw new \InvalidArgumentException("No sheet found: {$sheetName}");

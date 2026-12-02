@@ -3,9 +3,10 @@
 use App\Data\InventoryItem;
 use App\Services\GoogleSheetsInventoryItemService;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new class extends Component {
+new #[Title('Discounted Items')] class extends Component {
     public bool $isLoading = false;
     public string $errorMessage = '';
 
@@ -27,10 +28,30 @@ new class extends Component {
             $this->errorMessage = $e->getMessage();
         }
     }
+
+    public function refreshItems(GoogleSheetsInventoryItemService $sheetService): void
+    {
+        $this->isLoading = true;
+
+        try {
+            $this->items = array_first(
+                $sheetService->getItems('store.discounted')
+            );
+            $this->errorMessage = '';
+        } catch (\Throwable $e) {
+            $this->errorMessage = $e->getMessage();
+        } finally {
+            $this->isLoading = false;
+        }
+    }
 };
 ?>
 
-<div class="min-h-screen scroll-smooth bg-slate-100 font-sans text-slate-800">
+<div
+    x-data
+    x-init="setInterval(() => $wire.refreshItems(), 600000)"
+    class="min-h-screen scroll-smooth bg-slate-100 font-sans text-slate-800"
+>
 
     {{-- Header --}}
     <header
@@ -50,6 +71,64 @@ new class extends Component {
             <p class="mt-3 text-sm text-slate-300 sm:text-base">
                 Entdecke unsere aktuellen Hardware-Schnäppchen
             </p>
+
+            {{-- Refresh button --}}
+            <button
+                type="button"
+                wire:click="refreshItems"
+                wire:loading.attr="disabled"
+                wire:target="refreshItems"
+                class="mt-6 inline-flex items-center gap-2 rounded-xl
+                    border border-white/20 bg-white/10 px-5 py-3
+                    text-sm font-semibold text-white shadow-sm
+                    backdrop-blur transition
+                    hover:bg-white/20
+                    disabled:cursor-wait disabled:opacity-60"
+            >
+                {{-- Refresh icon --}}
+                <svg
+                    wire:loading.remove
+                    wire:target="refreshItems"
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-5 w-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="2"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M4 4v5h5M20 20v-5h-5M5.5 9A7 7 0 0 1 17 5l3 4M18.5 15A7 7 0 0 1 7 19l-3-4"
+                    />
+                </svg>
+
+                {{-- Loading icon --}}
+                <svg
+                    wire:loading
+                    wire:target="refreshItems"
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-5 w-5 animate-spin"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="2"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M12 3v3m6.36 1.64-2.12 2.12M21 12h-3m-1.64 6.36-2.12-2.12M12 21v-3m-6.36-1.64 2.12-2.12M3 12h3m1.64-6.36 2.12 2.12"
+                    />
+                </svg>
+
+                <span wire:loading.remove wire:target="refreshItems">
+                    Bestand aktualisieren
+                </span>
+
+                <span wire:loading wire:target="refreshItems">
+                    Wird aktualisiert ...
+                </span>
+            </button>
         </div>
     </header>
 

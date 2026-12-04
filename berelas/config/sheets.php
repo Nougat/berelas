@@ -18,7 +18,7 @@ return [
                     'model',
                     'cpu',
                     'ram',
-                    'ssd',
+                    'storage',
                     'gpu',
                     'quantity',
                     'condition',

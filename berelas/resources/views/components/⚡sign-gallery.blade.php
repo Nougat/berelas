@@ -95,21 +95,34 @@ new class extends Component {
             right: 6.5mm;
             bottom: 7mm;
             height: 31mm;
+
             background: #b9d4d5;
-            padding: 2.5mm 3mm;
             box-sizing: border-box;
+            padding: 0 3mm;
+
+            display: flex;
+            align-items: center;
+        }
+
+        .sign-price-content {
+            width: 100%;
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
         }
 
         .sign-prefix {
             font-size: 6.5mm;
             font-weight: 600;
+            line-height: 1;
+            flex-shrink: 0;
         }
 
         .sign-amount {
-            font-size: 15mm;
+            font-size: 26mm;
             font-weight: 700;
             line-height: 1;
-            margin-top: 1mm;
+            white-space: nowrap;
         }
 
         .print-root {

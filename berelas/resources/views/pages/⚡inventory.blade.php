@@ -15,7 +15,6 @@ use App\InventoryItemFilter\InventoryItemFilter;
 use App\InventoryItemFilter\SearchQueryParser;
 use App\InventoryItemFilter\CpuFilter;
 use App\InventoryItemFilter\DisplayNameFilter;
-use App\InventoryItemFilter\EmptyFilter;
 use App\InventoryItemFilter\GpuFilter;
 use App\InventoryItemFilter\HasGpuFilter;
 use App\InventoryItemFilter\HasKleinanzeigenFilter;
@@ -24,6 +23,7 @@ use App\InventoryItemFilter\KeyboardLayoutFilter;
 use App\InventoryItemFilter\RetailPriceFilter;
 use App\InventoryItemFilter\RamFilter;
 use App\InventoryItemFilter\LocationFilter;
+use App\InventoryItemFilter\SourceFilter;
 use App\InventoryItemFilter\SpecialsFilter;
 use App\InventoryItemFilter\StorageFilter;
 
@@ -40,18 +40,38 @@ new class extends Component {
     /** @var Collection<int, SourcedInventoryItem> */
     public Collection $sourcedInventoryItems;
 
+    
+    public array $sources = [
+        'wholesale',
+        'store',        
+    ];
+
     public function mount(GoogleSheetsInventoryItemService $inventoryService): void
     {
-        $tabs = null;
         try {
-            $tabs = $inventoryService->getItems('wholesale');
-            $this->sourcedInventoryItems = collect($tabs)->flatMap(fn(Collection $items, string $source) => $items->map(fn(InventoryItem $item) => SourcedInventoryItem::from($item, $source)))->values();
+            $this->sourcedInventoryItems = collect();
+
+            foreach ($this->sources as $source) {
+                $tabs = $inventoryService->getItems($source);
+
+                foreach ($tabs as $tabName => $items) {
+                    $this->sourcedInventoryItems = $this->sourcedInventoryItems->concat(
+                        $items
+                            ->filter(fn(InventoryItem $item) => $item->hasItemData())
+                            ->map(fn(InventoryItem $item) => SourcedInventoryItem::from($item, "{$source}.{$tabName}"))
+                    );    
+                }
+            }
+            
         } catch (\Throwable $e) {
-            var_dump($inventoryService->getItems('wholesale'));
             $this->errorMessage = $e->getMessage();
-        } finally {
-            $this->sourcedInventoryItems ??= collect();
         }
+
+        $this->sourceFilters = $this->sourcedInventoryItems
+            ->pluck('source')
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /*
@@ -90,9 +110,9 @@ new class extends Component {
     */
 
     public string $searchInput = '';
+    public array $sourceFilters = [];
 
     public array $checkboxFilters = [
-        'nonEmpty' => true,
         'hasKleinanzeigen' => false,
         'hasGpu' => false,
         'hasRetailPrice' => false,
@@ -102,14 +122,14 @@ new class extends Component {
     public function filterValues(): array
     {
         $parsed = app(SearchQueryParser::class)->parse($this->searchInput);
-        return array_merge($this->checkboxFilters, $parsed);
+        return array_merge($this->checkboxFilters, $parsed, ['sources' => $this->sourceFilters],);
     }
 
     #[Computed]
     public function filteredItems(): Collection
     {
         /** @var list<InventoryItemFilter> $filters */
-        $filters = [app(EmptyFilter::class), app(RamFilter::class), app(StorageFilter::class), app(RetailPriceFilter::class), app(HasRetailPriceFilter::class), app(HasKleinanzeigenFilter::class), app(HasGpuFilter::class), app(GpuFilter::class), app(KeyboardLayoutFilter::class), app(SpecialsFilter::class), app(CpuFilter::class), app(DisplayNameFilter::class), app(LocationFilter::class)];
+        $filters = [app(SourceFilter::class), app(RamFilter::class), app(StorageFilter::class), app(RetailPriceFilter::class), app(HasRetailPriceFilter::class), app(HasKleinanzeigenFilter::class), app(HasGpuFilter::class), app(GpuFilter::class), app(KeyboardLayoutFilter::class), app(SpecialsFilter::class), app(CpuFilter::class), app(DisplayNameFilter::class), app(LocationFilter::class)];
         $filteredItems = $this->sourcedInventoryItems;
 
         foreach ($filters as $filter) {
@@ -249,7 +269,7 @@ new class extends Component {
 
     /*
     |------------------------------------------------------------------------
-    | Item Grouping
+    | Sign Gallery
     |------------------------------------------------------------------------
     */
 
@@ -272,7 +292,7 @@ new class extends Component {
                     'manufacturer' => $item->brand ?? '',
                     'device' => $item->displayName(),
                     'title' => 'Ausstattung wie folgt',
-                    'lines' => collect([$item->cpu, $item->ram ? "{$item->ram} GB Ram" : null, $item->storage ? "{$item->storage} GB SSD" : null, $item->gpu, $item->specials])
+                    'lines' => collect([$item->cpu, $item->ram ? "{$item->ram} GB Ram" : null, $item->storage ? "{$item->storage} GB SSD" : null, $item->gpu, $item->specials, $item->condition])
                         ->filter()
                         ->implode("\n"),
                     'prefix' => 'nur',
@@ -331,11 +351,6 @@ new class extends Component {
             <div class="w-full flex gap-2 flex-wrap mt-2 ml-2 text-sm text-gray-700">
 
                 <label>
-                    <input type="checkbox" wire:model.live="checkboxFilters.nonEmpty" />
-                    Show only non-empty
-                </label>
-
-                <label>
                     <input type="checkbox" wire:model.live="checkboxFilters.hasKleinanzeigen">
                     Show only items listed on Kleinanzeigen
                 </label>
@@ -351,6 +366,24 @@ new class extends Component {
                 </label>
 
             </div>
+        </div>
+
+        {{-- Source Filter --}}
+        <div class="flex flex-wrap gap-2 mt-3 text-sm text-gray-700">
+            <span class="font-semibold mr-2">Sources:</span>
+
+            @foreach ($this->sourcedInventoryItems->pluck('source')->unique() as $source)
+                <label wire:key="source-filter-{{ $loop->index }}"
+                    class="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 cursor-pointer hover:bg-gray-50">
+
+                    <input type="checkbox"
+                        wire:model.live="sourceFilters"
+                        value="{{ $source }}"
+                        class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+
+                    {{ $source }}
+                </label>
+            @endforeach
         </div>
 
         {{-- Items --}}
@@ -590,27 +623,5 @@ new class extends Component {
             <livewire:sign-gallery :signs="$this->signData" />
         @endif
 
-        {{--
-        public readonly ?int $location,
-        public readonly ?string $manufacturer,
-        public readonly ?string $model,
-        public readonly ?string $cpu,
-        public readonly ?int $ram,
-        public readonly ?int $storage,
-        public readonly ?string $gpu,
-        public readonly ?int $quantity,
-        public readonly ?string $condition,
-        public readonly ?string $specials,
-        public readonly ?string $layout,
-        public readonly ?int $price,
-        public readonly ?string $comment,
-        public readonly ?int $kleinanzeigenPrice,
-        public readonly ?string $kleinanzeigenId,
-        --}}
-
-
     </div>
-
-
-
 </div>

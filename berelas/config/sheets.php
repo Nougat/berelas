@@ -39,7 +39,7 @@ return [
                     'model',
                     'cpu',
                     'ram',
-                    'ssd',
+                    'storage',
                     'gpu',
                     'quantity',
                     'condition',
@@ -57,7 +57,7 @@ return [
                     'location',
                     'brand',
                     'model',
-                    'ssd',
+                    'storage',
                     'quantity',
                     'specials',
                     'wholesalePrice',
@@ -122,6 +122,18 @@ return [
                     'condition',
                     'comment',
                 ]
+            ],
+            'accessories' => [
+                'gid' => '1713488278',
+                'headers' => [
+                    'location',
+                    'model',
+                    'quantity',
+                    'retailPrice',
+                    'comment',
+                    'kleinanzeigenId',
+                ],
+                'skip_rows' => 1
             ]
         ]
     ],

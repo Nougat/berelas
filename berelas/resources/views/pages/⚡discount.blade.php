@@ -7,6 +7,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Discounted Items')] class extends Component {
+    
     public bool $isLoading = false;
     public string $errorMessage = '';
 
@@ -21,12 +22,7 @@ new #[Title('Discounted Items')] class extends Component {
     public function mount(GoogleSheetsInventoryItemService $sheetService): void
     {
         $this->items = collect();
-
-        try {
-            $this->items = array_first($sheetService->getItems('store.discounted'));
-        } catch (\Throwable $e) {
-            $this->errorMessage = $e->getMessage();
-        }
+        $this->refreshItems($sheetService);
     }
 
     public function refreshItems(GoogleSheetsInventoryItemService $sheetService): void
@@ -62,7 +58,7 @@ new #[Title('Discounted Items')] class extends Component {
 
         <div class="relative mx-auto max-w-5xl">
             <img src="{{ asset('images/logos/discounted.jpg') }}" alt="Berelas Logo"
-                class="mx-auto mb-5 max-w-44 rounded-xl shadow-lg">
+                class="mx-auto mb-5 max-w-30 rounded-xl shadow-lg">
 
             <h1 class="text-3xl font-bold tracking-wide sm:text-4xl">
                 Hardware Bestandsliste

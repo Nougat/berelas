@@ -37,7 +37,7 @@ class GoogleSheetsInventoryItemService
         $items = [];
         foreach ($tabs as $tabName => $tabData) {
             $json = $this->fetchItems($this->getGvizUrl($config['sheet_id'], $tabData['gid']));
-            $items[$tabName] = $this->parseItems($json, $tabData);
+            $items[$tabName] = $this->parseItems($json, $tabData, $tabName);
         }
 
         return $items;
@@ -71,7 +71,7 @@ class GoogleSheetsInventoryItemService
      * @return Collection A collection of InventoryItem objects parsed from the JSON data.
      * @throws \JsonException If the JSON data cannot be decoded.
      */
-    public function parseItems(string $json, array $tabData): Collection
+    public function parseItems(string $json, array $tabData, string $tabName): Collection
     {
         $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
@@ -80,7 +80,7 @@ class GoogleSheetsInventoryItemService
 
         return collect($data['table']['rows'] ?? [])
             ->skip($skipRows)
-            ->map(function ($row) use ($headers) {
+            ->map(function ($row) use ($headers, $tabName) {
                 
                 // Extract cell values from the row, ensuring that missing cells are treated as null
                 $cells = array_map(
@@ -95,8 +95,15 @@ class GoogleSheetsInventoryItemService
                     null
                 );
 
+                $itemData = array_combine($headers, $values);
+
+                // If the 'location' field is missing or blank, set it to the tab name
+                if (blank($itemData['location'] ?? null)) {
+                    $itemData['location'] = $tabName;
+                }
+
                 // Combine headers and values into an associative array and create an InventoryItem
-                return InventoryItem::fromArray(array_combine($headers, $values));
+                return InventoryItem::fromArray($itemData);
             })
             ->values();
     }

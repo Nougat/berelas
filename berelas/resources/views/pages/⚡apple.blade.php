@@ -14,17 +14,33 @@ use Livewire\Component;
 enum AppleCategory: string
 {
     case MacBook = 'MacBook';
+    case iMac = 'iMac';
+    case OtherMacs = 'Sonstige Macs';
     case iPhone = 'iPhone';
     case iPad = 'iPad';
     case Accessories = 'Zubehör';
+
+    public function searchTerm(): string
+    {
+        return match ($this) {
+            self::MacBook => 'macbook',
+            self::iMac => 'imac',
+            self::OtherMacs => 'mac',
+            self::iPhone => 'iphone',
+            self::iPad => 'ipad',
+            self::Accessories => '',
+        };
+    }
 
     public function sortOrder(): int
     {
         return match ($this) {
             self::MacBook => 0,
-            self::iPhone => 1,
-            self::iPad => 2,
-            self::Accessories => 3,
+            self::iMac => 1,
+            self::OtherMacs => 2,
+            self::iPhone => 3,
+            self::iPad => 4,
+            self::Accessories => 5,
         };
     }
 }
@@ -39,9 +55,10 @@ new #[Title('Apple Items')] class extends Component {
     public bool $isLoading = false;
     public string $errorMessage = '';
 
-    private array   $sources = [
+    private array $sources = [
         'wholesale.main',
         'wholesale.smartphones',
+        'store.shop',
         'store.accessories',
         'store.discounted',
     ];
@@ -60,27 +77,27 @@ new #[Title('Apple Items')] class extends Component {
         $this->refreshItems($sheetService);
     }
 
+    /**
+     * Refreshes the list of items by fetching data from the Google Sheets inventory service.
+     * @param GoogleSheetsInventoryItemService $sheetService The service used to fetch inventory items from Google Sheets.
+     * @return void
+     */
     public function refreshItems(GoogleSheetsInventoryItemService $sheetService): void 
     {
         $this->isLoading = true;
 
         try {
-
             $this->items = collect($this->sources)
-            ->flatMap(function ($source) use ($sheetService) {
-                return collect($sheetService->getItems($source))
-                    ->flatten(1);
-            })
-            ->filter(fn (InventoryItem $item) => $item->hasItemData())
-            ->filter(fn (InventoryItem $item) => strcasecmp(trim($item->brand ?? ''), 'Apple') === 0 || str_contains(strtolower($item->comment ?? ''), 'apple'));
-
+                ->flatMap(function ($source) use ($sheetService) {return collect($sheetService->getItems($source))->flatten(1);})
+                ->filter(fn (InventoryItem $item) => $item->hasItemData())
+                ->filter(fn (InventoryItem $item) => strcasecmp(trim($item->brand ?? ''), 'Apple') === 0 || str_contains(strtolower($item->comment ?? ''), 'apple'));
             $this->errorMessage = '';
         } catch (\Throwable $e) {
             $this->errorMessage = $e->getMessage();
         } finally {
             $this->isLoading = false;
         }
-    ;}
+    }
 
     /*
     |------------------------------------------------------------------------
@@ -89,19 +106,14 @@ new #[Title('Apple Items')] class extends Component {
     */
     private function categoryFor(InventoryItem $item): AppleCategory
     {
-        $name = strtolower($item->model);
-        // $comment = strtolower($item->comment);
+        $name = strtolower($item->model ?? '');
 
-        if (str_contains($name, 'macbook')) {
-            return AppleCategory::MacBook;
-        }
+        foreach (AppleCategory::cases() as $category) {
+            $searchTerm = $category->searchTerm();
 
-        if (str_contains($name, 'iphone')) {
-            return AppleCategory::iPhone;
-        }
-
-        if (str_contains($name, 'ipad')) {
-            return AppleCategory::iPad;
+            if ($searchTerm !== '' && str_contains($name, $searchTerm)) {
+                return $category;
+            }
         }
 
         return AppleCategory::Accessories;
@@ -249,39 +261,73 @@ new #[Title('Apple Items')] class extends Component {
                                                     {{ $item->displayName() }}
                                                 </h3>
 
-                                                {{-- Comment button --}}
-                                                @if (filled($item->comment))
-                                                    <div x-data="{ open: false }" @click.outside="open = false"
-                                                        @keydown.escape.window="open = false"
-                                                        class="relative flex justify-end">
-                                                        <button type="button" @click.stop="open = !open"
-                                                            class="flex h-9 w-9 items-center justify-center rounded-full transition"
-                                                            :class="open
-                                                                ?
-                                                                'bg-emerald-100 text-emerald-700' :
-                                                                'bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-700'"
-                                                            aria-label="Kommentar anzeigen" :aria-expanded="open">
-                                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5"
-                                                                fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                                                                stroke-width="2">
-                                                                <path stroke-linecap="round" stroke-linejoin="round"
-                                                                    d="M8.228 9c.549-1.165 1.806-2 3.272-2 1.933 0 3.5 1.343 3.5 3 0 1.5-1.5 2.5-2.5 3.5-.5.5-.5 1-.5 1.5m.008 3h.008M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                                                            </svg>
-                                                        </button>
+                                                {{-- Location and comment --}}
+                                                <div class="flex shrink-0 items-center gap-2">
 
-                                                        {{-- Comment popup --}}
-                                                        <div x-cloak x-show="open"
-                                                            x-transition:enter="transition ease-out duration-200"
-                                                            x-transition:enter-start="opacity-0 translate-y-1 scale-95"
-                                                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-                                                            x-transition:leave="transition ease-in duration-150"
-                                                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-                                                            x-transition:leave-end="opacity-0 translate-y-1 scale-95"
-                                                            class="absolute right-0 top-full z-30 mt-3 w-64 rounded-xl bg-slate-900 p-4 text-sm leading-relaxed text-white shadow-xl">
-                                                            {{ $item->comment }}
+                                                    {{-- Location badge --}}
+                                                    @if (filled($item->location))
+                                                        <span
+                                                            class="rounded-lg bg-slate-100 px-2.5 py-1.5
+                                                                text-xs font-medium text-slate-500
+                                                                ring-1 ring-slate-200"
+                                                            title="Lagerort"
+                                                        >
+                                                            {{ $item->location }}
+                                                        </span>
+                                                    @endif
+
+                                                    {{-- Comment button --}}
+                                                    @if (filled($item->comment))
+                                                        <div
+                                                            x-data="{ open: false }"
+                                                            @click.outside="open = false"
+                                                            @keydown.escape.window="open = false"
+                                                            class="relative flex justify-end"
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                @click.stop="open = !open"
+                                                                class="flex h-9 w-9 items-center justify-center rounded-full transition"
+                                                                :class="open
+                                                                    ? 'bg-emerald-100 text-emerald-700'
+                                                                    : 'bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-700'"
+                                                                aria-label="Kommentar anzeigen"
+                                                                :aria-expanded="open"
+                                                            >
+                                                                <svg
+                                                                    xmlns="http://www.w3.org/2000/svg"
+                                                                    class="h-5 w-5"
+                                                                    fill="none"
+                                                                    viewBox="0 0 24 24"
+                                                                    stroke="currentColor"
+                                                                    stroke-width="2"
+                                                                >
+                                                                    <path
+                                                                        stroke-linecap="round"
+                                                                        stroke-linejoin="round"
+                                                                        d="M8.228 9c.549-1.165 1.806-2 3.272-2 1.933 0 3.5 1.343 3.5 3 0 1.5-1.5 2.5-2.5 3.5-.5.5-.5 1-.5 1.5m.008 3h.008M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                                                                    />
+                                                                </svg>
+                                                            </button>
+
+                                                            {{-- Comment popup --}}
+                                                            <div
+                                                                x-cloak
+                                                                x-show="open"
+                                                                x-transition:enter="transition ease-out duration-200"
+                                                                x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                                                                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                                                x-transition:leave="transition ease-in duration-150"
+                                                                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                                                x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                                                                class="absolute right-0 top-full z-30 mt-3 w-64 rounded-xl bg-slate-900 p-4 text-sm leading-relaxed text-white shadow-xl"
+                                                            >
+                                                                {{ $item->comment }}
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                @endif
+                                                    @endif
+
+                                                </div>
                                             </div>
 
                                             {{-- Specifications --}}

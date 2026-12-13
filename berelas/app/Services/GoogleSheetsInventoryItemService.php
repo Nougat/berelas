@@ -121,7 +121,7 @@ class GoogleSheetsInventoryItemService
      * @param string $gid The GID for the specific tab.
      * @return string The constructed URL for fetching data.
      */
-    private function getGvizUrl(string $sheetId, string $gid): string
+    public function getGvizUrl(string $sheetId, string $gid): string
     {
         return "https://docs.google.com/spreadsheets/d/{$sheetId}/gviz/tq"
             . "?gid={$gid}&tqx=out:json";

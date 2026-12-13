@@ -139,6 +139,12 @@ new #[Title('Großhandel')] class extends Component {
                                         fn (InventoryItem $item) =>
                                             (int) ($item->quantity ?? 0)
                                     ),
+                                    'comments' => $configuration
+                                        ->pluck('comment')
+                                        ->filter(fn ($comment) => filled($comment))
+                                        ->map(fn ($comment) => trim($comment))
+                                        ->unique()
+                                        ->values(),
                                 ];
                             });
                     });
@@ -390,6 +396,45 @@ new #[Title('Großhandel')] class extends Component {
                                                     @endforeach
 
                                                 </div>
+
+                                                {{-- Comments --}}
+                                                @if ($configuration['comments']->isNotEmpty())
+
+                                                    <div class="mt-3 flex flex-col gap-2">
+
+                                                        @foreach ($configuration['comments'] as $comment)
+
+                                                            <div class="flex items-start gap-2 rounded-lg
+                                                                bg-amber-50 px-3 py-2
+                                                                text-sm font-medium text-amber-800
+                                                                ring-1 ring-amber-200">
+
+                                                                <svg
+                                                                    xmlns="http://www.w3.org/2000/svg"
+                                                                    class="mt-0.5 h-4 w-4 shrink-0"
+                                                                    fill="none"
+                                                                    viewBox="0 0 24 24"
+                                                                    stroke="currentColor"
+                                                                    stroke-width="2"
+                                                                >
+                                                                    <path
+                                                                        stroke-linecap="round"
+                                                                        stroke-linejoin="round"
+                                                                        d="M8 10h8m-8 4h5m-9 5 3.5-3.5H18a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14Z"
+                                                                    />
+                                                                </svg>
+
+                                                                <span class="min-w-0">
+                                                                    {{ $comment }}
+                                                                </span>
+
+                                                            </div>
+
+                                                        @endforeach
+
+                                                    </div>
+
+                                                @endif
 
                                             </div>
 

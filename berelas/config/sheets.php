@@ -29,7 +29,7 @@ return [
                     'retailPrice',
                     'kleinanzeigenId',
                 ],
-                'skip_rows' => 1
+                'skip_rows' => 0
             ],
             'tiny' => [
                 'gid' => '1411540712',
@@ -49,7 +49,7 @@ return [
                     'retailPrice',
                     'kleinanzeigenId',
                 ],
-                'skip_rows' => 1
+                'skip_rows' => 0
             ],
             'smartphones' => [
                 'gid' => '1567882437',
@@ -65,7 +65,7 @@ return [
                     'retailPrice',
                     'kleinanzeigenId',
                 ],
-                'skip_rows' => 1
+                'skip_rows' => 0
             ],
             'accessories' => [
                 'gid' => '1283099629',
@@ -80,7 +80,7 @@ return [
                     'retailPrice',
                     'kleinanzeigenId',
                 ],
-                'skip_rows' => 1
+                'skip_rows' => 0
             ]
         ]
     ],
@@ -106,7 +106,7 @@ return [
                     'comment',
                     'kleinanzeigenId',
                 ],
-                'skip_rows' => 1
+                'skip_rows' => 0
             ],
             'discounted' => [
                 'gid' => '1415985227',
@@ -133,7 +133,7 @@ return [
                     'comment',
                     'kleinanzeigenId',
                 ],
-                'skip_rows' => 1
+                'skip_rows' => 0
             ]
         ]
     ],

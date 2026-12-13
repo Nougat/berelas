@@ -15,3 +15,4 @@ Route::livewire('/discount', 'pages::discount');
 Route::livewire('/wholesale', 'pages::wholesale');
 
 Route::livewire('/service', 'pages::service-orders');
+Route::livewire('/InventoryServiceInspector', 'pages::google-sheets-inventory-inspector');

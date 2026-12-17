@@ -2,7 +2,7 @@
 
 namespace App\Data;
 
-use App\Concerns\Concerns\WireableArray;
+use App\Concerns\WireableArray;
 use Livewire\Wireable;
 
 class GrosshandelItem implements Wireable
@@ -42,7 +42,7 @@ class GrosshandelItem implements Wireable
      * @param array<string, mixed> $data
      * @return self
      */
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data): static
     {
         return new self(
             shelf: self::string($data['shelf'] ?? null),

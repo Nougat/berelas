@@ -2,7 +2,7 @@
 
 namespace App\Data;
 
-use App\Concerns\Concerns\WireableArray;
+use App\Concerns\WireableArray;
 use Livewire\Wireable;
 
 class KleinanzeigenAd implements Wireable
@@ -26,7 +26,7 @@ class KleinanzeigenAd implements Wireable
     /**
      * Create object from array.
      */
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data): static
     {
         return new self(
             id: self::string($data['id'] ?? null),

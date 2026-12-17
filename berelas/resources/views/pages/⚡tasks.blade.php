@@ -2,7 +2,6 @@
 
 use App\Data\GrosshandelItem;
 use App\Data\KleinanzeigenAd;
-use App\Services\Großhandel;
 use App\Services\GroßhandelService;
 use App\Services\Kleinanzeigen;
 use Illuminate\Support\Collection;
